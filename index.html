@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Futsal Interclasse - Tabela Editável</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    background:#0b1668;
+    font-family: 'Poppins', sans-serif;
+  }
+
+  /* ---------- responsive stage scaling ---------- */
+  .stage-wrap {
+    width:100%;
+    display:flex;
+    justify-content:center;
+    overflow:hidden;
+  }
+  #stage {
+    width:1080px;
+    height:1350px;
+    flex-shrink:0;
+    transform-origin: top center;
+  }
+
+  .canvas {
+    position:relative;
+    width:1080px;
+    height:1350px;
+    background:#10249B;
+    overflow:hidden;
+  }
+
+  /* ---------- decorative diagonal ribbons ---------- */
+  .ribbon {
+    position:absolute;
+    height:36px;
+    left:-70px;
+    transform: rotate(-24deg);
+    transform-origin: left center;
+  }
+  .ribbon-right {
+    position:absolute;
+    height:30px;
+    right:-70px;
+    transform: rotate(-24deg);
+    transform-origin: right center;
+  }
+
+  /* ---------- torn paper corners ---------- */
+  .torn-top-right {
+    position:absolute;
+    top:0; right:0;
+    width:560px; height:170px;
+    background:#FFFFFF;
+    clip-path: polygon(
+      36% 0%, 42% 10%, 49% 4%, 55% 22%, 61% 12%, 67% 30%, 73% 16%,
+      79% 36%, 85% 20%, 91% 40%, 96% 26%, 100% 38%, 100% 0%
+    );
+  }
+  .torn-bottom-left {
+    position:absolute;
+    bottom:0; left:0;
+    width:300px; height:160px;
+    background:#FFFFFF;
+    clip-path: polygon(
+      0% 100%, 0% 78%, 9% 71%, 17% 82%, 26% 68%, 35% 80%,
+      44% 64%, 53% 78%, 62% 62%, 71% 76%, 80% 60%, 89% 100%
+    );
+  }
+
+  /* ---------- header text ---------- */
+  .futsal-label {
+    position:absolute;
+    top:78px; left:0; right:0;
+    text-align:center;
+    color:#FFCC16;
+    font-weight:800;
+    font-size:34px;
+    letter-spacing:6px;
+  }
+  .title {
+    position:absolute;
+    top:118px; left:0; right:0;
+    text-align:center;
+    color:#FFFFFF;
+    font-family:'DejaVu Sans Condensed', sans-serif;
+    font-weight:bold;
+    font-size:108px;
+    letter-spacing:1px;
+    transform: scaleY(1.12);
+    transform-origin: top center;
+  }
+
+  /* ---------- table ---------- */
+  .table-wrap {
+    position:absolute;
+    top:312px; left:150px;
+    width:780px;
+  }
+  .row {
+    position:relative;
+    display:flex;
+    align-items:center;
+    width:780px;
+    height:53px;
+  }
+  .header-row {
+    background:#FFCC16;
+    height:56px;
+    border-radius:2px;
+  }
+  .header-row .cell {
+    color:#10249B;
+    font-weight:800;
+    font-size:18px;
+    white-space:nowrap;
+  }
+  .data-row { color:#FFFFFF; }
+  .row-odd  .cell-main { background:#0E3EFC; }
+  .row-even .cell-main { background:#182FB4; }
+
+  .cell { display:flex; align-items:center; height:100%; }
+  .col-sala   { width:80px;  justify-content:center; }
+  .col-pais   { width:260px; justify-content:flex-start; padding-left:18px; }
+  .col-partida{ width:70px;  justify-content:center; }
+  .col-v      { width:70px;  justify-content:center; }
+  .col-e      { width:70px;  justify-content:center; }
+  .col-d      { width:70px;  justify-content:center; }
+  .col-ativ   { width:80px;  justify-content:center; }
+  .col-pts    { width:80px;  justify-content:center; }
+
+  .sala-bg {
+    position:absolute;
+    left:0; top:0;
+    width:80px; height:100%;
+    background:#FFFFFF;
+  }
+  .sala-num {
+    position:relative;
+    z-index:2;
+    width:80px;
+    text-align:center;
+    color:#1a1a1a;
+    font-weight:800;
+    font-size:21px;
+  }
+  .main-block {
+    position:relative;
+    z-index:2;
+    display:flex;
+    flex:1;
+    height:100%;
+  }
+
+  /* ---------- form inputs ---------- */
+  .team-input,
+  .stat-input {
+    background:transparent;
+    border:none;
+    outline:none;
+    color:#FFFFFF;
+    font-family:'Poppins', sans-serif;
+    height:100%;
+    min-width:0;
+    flex-shrink:0;
+  }
+  .team-input { font-weight:700; font-size:16px; text-align:left; letter-spacing:-0.2px; }
+  .stat-input { font-weight:600; font-size:19px; text-align:center; }
+  .pts-input  { font-weight:800; font-size:21px; color:#FFCC16; text-align:center; }
+
+  .team-input:focus,
+  .stat-input:focus {
+    background:rgba(255,255,255,0.16);
+    border-radius:6px;
+  }
+
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button {
+    -webkit-appearance:none;
+    margin:0;
+  }
+  input[type=number] { -moz-appearance:textfield; }
+
+  .footer {
+    position:absolute;
+    bottom:46px; left:0; right:0;
+    text-align:center;
+    color:#FFFFFF;
+    font-size:30px;
+    font-weight:500;
+  }
+
+  /* ---------- toolbar (outside the poster, normal scrollable area) ---------- */
+  .toolbar {
+    width:100%;
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    align-items:center;
+    gap:14px;
+    padding:26px 16px 40px;
+    background:#0b1668;
+  }
+  .btn {
+    padding:13px 26px;
+    border-radius:8px;
+    border:none;
+    font-weight:700;
+    font-size:16px;
+    font-family:'Poppins', sans-serif;
+    cursor:pointer;
+  }
+  .btn-save  { background:#FFCC16; color:#10249B; }
+  .btn-save:hover { background:#ffd84d; }
+  .btn-reset { background:transparent; color:#FFFFFF; border:2px solid #FFFFFF; }
+  .btn-reset:hover { background:rgba(255,255,255,0.1); }
+  .save-status {
+    color:#a9bbff;
+    font-size:14px;
+    min-width:160px;
+  }
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+  <div id="stage">
+    <div class="canvas">
+
+      <!-- decorative left ribbons -->
+      <div class="ribbon" style="top:-30px;  width:330px; background:#FFFFFF;"></div>
+      <div class="ribbon" style="top:55px;   width:300px; background:#3F64F8;"></div>
+      <div class="ribbon" style="top:140px;  width:280px; background:#FFFFFF;"></div>
+      <div class="ribbon" style="top:220px;  width:255px; background:#3F64F8;"></div>
+      <div class="ribbon" style="top:295px;  width:230px; background:#FFFFFF;"></div>
+      <div class="ribbon" style="top:365px;  width:205px; background:#3F64F8;"></div>
+      <div class="ribbon" style="top:430px;  width:180px; background:#FFFFFF;"></div>
+      <div class="ribbon" style="top:490px;  width:155px; background:#3F64F8;"></div>
+
+      <!-- decorative right-bottom ribbons -->
+      <div class="ribbon-right" style="top:935px;  width:165px; background:#FFFFFF;"></div>
+      <div class="ribbon-right" style="top:1000px; width:195px; background:#3F64F8;"></div>
+      <div class="ribbon-right" style="top:1065px; width:225px; background:#FFFFFF;"></div>
+      <div class="ribbon-right" style="top:1130px; width:255px; background:#3F64F8;"></div>
+      <div class="ribbon-right" style="top:1195px; width:285px; background:#FFFFFF;"></div>
+      <div class="ribbon-right" style="top:1260px; width:315px; background:#3F64F8;"></div>
+      <div class="ribbon-right" style="top:1320px; width:345px; background:#FFFFFF;"></div>
+
+      <!-- torn paper corners -->
+      <div class="torn-top-right"></div>
+      <div class="torn-bottom-left"></div>
+
+      <!-- header text -->
+      <div class="futsal-label">FUTSAL</div>
+      <div class="title">INTERCLASSE</div>
+
+      <!-- table -->
+      <div class="table-wrap">
+        <div class="row header-row">
+          <div class="sala-bg" style="background:transparent;"></div>
+          <div class="cell col-sala">SALA</div>
+          <div class="cell col-pais">PAÍS</div>
+          <div class="cell col-partida">PARTIDA</div>
+          <div class="cell" style="width:210px; justify-content:center;">COMPORT</div>
+          <div class="cell col-ativ">ATIV. ESCOL</div>
+          <div class="cell col-pts">PTS</div>
+        </div>
+        <div id="rows"></div>
+      </div>
+
+      <div class="footer">reallygreatsite.com</div>
+    </div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <button class="btn btn-save" id="btn-save">💾 Salvar agora</button>
+  <button class="btn btn-reset" id="btn-reset">♻️ Zerar tudo</button>
+  <span class="save-status" id="save-status"></span>
+</div>
+
+<script>
+const STORAGE_KEY = 'futsalInterclasseForm_v1';
+
+const defaultTeams = [
+  'ALDENAIRE FC','AROWWAI FC','BORCELLE FC','FRADEL FC','GIGGLING FC',
+  'GINYARD FC','HANOVER FC','INGOUDE FC','KEITHSTON FC','LARANA FC',
+  'MARVELLE FC','NORWICK FC','OASTBERG FC','PENLOWE FC','QUORTANE FC'
+];
+
+function buildDefaultData() {
+  return defaultTeams.map(name => ({
+    name, partida: 0, v: 0, e: 0, d: 0, ativ: 0, pts: 0
+  }));
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === defaultTeams.length) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('Não foi possível carregar dados salvos:', e);
+  }
+  return buildDefaultData();
+}
+
+function collectData() {
+  return Array.from(document.querySelectorAll('.data-row')).map(row => ({
+    name:    row.querySelector('.team-input').value,
+    partida: Number(row.querySelector('.in-partida').value) || 0,
+    v:       Number(row.querySelector('.in-v').value) || 0,
+    e:       Number(row.querySelector('.in-e').value) || 0,
+    d:       Number(row.querySelector('.in-d').value) || 0,
+    ativ:    Number(row.querySelector('.in-ativ').value) || 0,
+    pts:     Number(row.querySelector('.in-pts').value) || 0,
+  }));
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(collectData()));
+    showStatus('Alterações salvas ✓');
+  } catch (e) {
+    showStatus('Não foi possível salvar neste navegador');
+  }
+}
+
+let saveTimeout;
+function autoSave() {
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveData, 500);
+}
+
+let statusTimeout;
+function showStatus(msg) {
+  const el = document.getElementById('save-status');
+  el.textContent = msg;
+  clearTimeout(statusTimeout);
+  statusTimeout = setTimeout(() => { el.textContent = ''; }, 2500);
+}
+
+const rowsDiv = document.getElementById('rows');
+
+function renderRows(data) {
+  rowsDiv.innerHTML = '';
+  data.forEach((t, i) => {
+    const cls = (i % 2 === 0) ? 'row-odd' : 'row-even';
+    const rowEl = document.createElement('div');
+    rowEl.className = `row data-row ${cls}`;
+    rowEl.innerHTML = `
+      <div class="sala-bg"></div>
+      <div class="sala-num">${i + 1}</div>
+      <div class="main-block cell-main">
+        <input class="cell col-pais team-input" type="text" value="${t.name.replace(/"/g, '&quot;')}">
+        <input class="cell col-partida stat-input in-partida" type="number" min="0" value="${t.partida}">
+        <input class="cell col-v stat-input in-v" type="number" min="0" value="${t.v}">
+        <input class="cell col-e stat-input in-e" type="number" min="0" value="${t.e}">
+        <input class="cell col-d stat-input in-d" type="number" min="0" value="${t.d}">
+        <input class="cell col-ativ stat-input in-ativ" type="number" min="0" value="${t.ativ}">
+        <input class="cell col-pts pts-input in-pts" type="number" min="0" value="${t.pts}">
+      </div>
+    `;
+    rowsDiv.appendChild(rowEl);
+  });
+  document.querySelectorAll('.team-input, .stat-input').forEach(inp => {
+    inp.addEventListener('input', autoSave);
+  });
+}
+
+function fitStage() {
+  const stage = document.getElementById('stage');
+  const wrap = document.querySelector('.stage-wrap');
+  const scale = Math.min(1, window.innerWidth / 1080);
+  stage.style.transform = `scale(${scale})`;
+  wrap.style.height = (1350 * scale) + 'px';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderRows(loadData());
+  fitStage();
+
+  document.getElementById('btn-save').addEventListener('click', saveData);
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    if (confirm('Isso vai apagar os dados salvos e zerar todos os campos. Continuar?')) {
+      localStorage.removeItem(STORAGE_KEY);
+      renderRows(buildDefaultData());
+      showStatus('Tudo zerado');
+    }
+  });
+});
+
+window.addEventListener('resize', fitStage);
+</script>
+</body>
+</html>
